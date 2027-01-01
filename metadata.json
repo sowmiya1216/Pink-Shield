@@ -1,0 +1,6 @@
+{
+  "name": "PinkShield",
+  "description": "Real-time women safety, smart emergency SOS, live GPS tracking, emergency alarm, and trusted contact protection system with User and Super Admin portals.",
+  "requestFramePermissions": ["geolocation", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,211 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Registered PinkShield user account and safety profile metadata.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userCode": { "type": "string", "minLength": 5, "maxLength": 24, "pattern": "^PS-[A-Z0-9]+$" },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "status": { "type": "string", "enum": ["active", "blocked"] },
+        "isOnline": { "type": "boolean" },
+        "locationConsent": { "type": "boolean" },
+        "safetyStatus": { "type": "string", "enum": ["safe", "monitoring", "sos"] },
+        "batteryLevel": { "type": "number" },
+        "batteryCharging": { "type": "boolean" },
+        "registeredAt": { "type": "string", "format": "date-time" },
+        "lastLoginAt": { "type": "string", "format": "date-time" },
+        "lastSeenAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "userCode", "fullName", "email", "phone", "role", "status", "isOnline", "locationConsent", "safetyStatus", "registeredAt", "lastLoginAt", "lastSeenAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "Admin Record",
+      "description": "Authorized Super Admin roster record granting admin dashboard privileges.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "fullName", "createdAt"]
+    },
+    "TrustedContact": {
+      "title": "Trusted Contact",
+      "description": "Emergency contact saved by a user for automatic SOS alerts.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "phone": { "type": "string", "minLength": 7, "maxLength": 20, "pattern": "^\\+?[0-9\\-\\s()]{7,20}$" },
+        "relationship": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "isPrimary": { "type": "boolean" },
+        "notifyOnSos": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "phone", "relationship", "isPrimary", "notifyOnSos", "createdAt", "updatedAt"]
+    },
+    "SosAlert": {
+      "title": "SOS Alert",
+      "description": "Emergency SOS session created when a user triggers an alert.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userCode": { "type": "string", "minLength": 5, "maxLength": 24 },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "userPhone": { "type": "string", "maxLength": 24 },
+        "triggerMethod": { "type": "string", "enum": ["button", "shake", "voice", "timer", "immediate"] },
+        "status": { "type": "string", "enum": ["active", "acknowledged", "responding", "resolved", "cancelled"] },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "accuracy": { "type": "number" },
+        "googleMapsUrl": { "type": "string", "maxLength": 300 },
+        "trackingToken": { "type": "string", "maxLength": 64 },
+        "smsStatus": { "type": "string", "enum": ["pending", "sent", "partial", "failed", "unconfigured"] },
+        "smsSentCount": { "type": "number" },
+        "smsTotalCount": { "type": "number" },
+        "batteryLevel": { "type": "number" },
+        "batteryCharging": { "type": "boolean" },
+        "alarmActive": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "adminNote": { "type": "string", "maxLength": 500 },
+        "acknowledgedBy": { "type": "string", "maxLength": 180 },
+        "activatedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "resolvedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userCode", "userName", "userPhone", "triggerMethod", "status", "latitude", "longitude", "googleMapsUrl", "smsStatus", "smsSentCount", "smsTotalCount", "alarmActive", "activatedAt", "updatedAt"]
+    },
+    "EmergencyMessage": {
+      "title": "Emergency Message",
+      "description": "Record of each SMS emergency alert dispatched or attempted for an SOS event.",
+      "type": "object",
+      "properties": {
+        "alertId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "contactId": { "type": "string", "maxLength": 128 },
+        "contactName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "contactPhone": { "type": "string", "minLength": 7, "maxLength": 24 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "status": { "type": "string", "enum": ["pending", "sent", "failed", "unconfigured"] },
+        "provider": { "type": "string", "maxLength": 60 },
+        "providerSid": { "type": "string", "maxLength": 120 },
+        "errorMessage": { "type": "string", "maxLength": 300 },
+        "retryCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["alertId", "userId", "contactName", "contactPhone", "body", "status", "retryCount", "createdAt", "updatedAt"]
+    },
+    "LocationPoint": {
+      "title": "Location History Point",
+      "description": "GPS coordinate snapshot captured during an active SOS session.",
+      "type": "object",
+      "properties": {
+        "alertId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "accuracy": { "type": "number" },
+        "batteryLevel": { "type": "number" },
+        "capturedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["alertId", "userId", "latitude", "longitude", "capturedAt"]
+    },
+    "LoginActivity": {
+      "title": "Login Activity",
+      "description": "Audit log of user login and logout sessions.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userCode": { "type": "string", "maxLength": 24 },
+        "userEmail": { "type": "string", "maxLength": 180 },
+        "userName": { "type": "string", "maxLength": 120 },
+        "eventType": { "type": "string", "enum": ["login", "logout", "register", "password_reset"] },
+        "provider": { "type": "string", "maxLength": 40 },
+        "userAgent": { "type": "string", "maxLength": 240 },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userEmail", "eventType", "timestamp"]
+    },
+    "EmergencyReport": {
+      "title": "Emergency Report",
+      "description": "Resolution summary and audit report created for emergency incidents.",
+      "type": "object",
+      "properties": {
+        "alertId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userCode": { "type": "string", "maxLength": 24 },
+        "userName": { "type": "string", "maxLength": 120 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "outcome": { "type": "string", "enum": ["resolved", "false_alarm", "escalated", "cancelled"] },
+        "smsStatus": { "type": "string", "maxLength": 32 },
+        "googleMapsUrl": { "type": "string", "maxLength": 300 },
+        "createdBy": { "type": "string", "maxLength": 180 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["alertId", "userId", "userName", "summary", "outcome", "createdBy", "createdAt"]
+    },
+    "AppNotification": {
+      "title": "Notification",
+      "description": "Real-time notification delivered to a user or admin.",
+      "type": "object",
+      "properties": {
+        "targetUserId": { "type": "string", "maxLength": 128 },
+        "targetRole": { "type": "string", "enum": ["user", "admin"] },
+        "type": { "type": "string", "enum": ["sos", "status_update", "safe_arrival", "system", "security"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "alertId": { "type": "string", "maxLength": 128 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["targetRole", "type", "title", "message", "read", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles containing account details, online presence, and safety status."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Authorized Super Admin records."
+    },
+    "/trusted_contacts/{contactId}": {
+      "schema": { "$ref": "#/entities/TrustedContact" },
+      "description": "User-owned emergency contacts for SOS alerting."
+    },
+    "/sos_alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/SosAlert" },
+      "description": "Active and historical SOS emergency alert records."
+    },
+    "/emergency_messages/{messageId}": {
+      "schema": { "$ref": "#/entities/EmergencyMessage" },
+      "description": "SMS delivery records linked to SOS alerts."
+    },
+    "/location_history/{pointId}": {
+      "schema": { "$ref": "#/entities/LocationPoint" },
+      "description": "Live GPS breadcrumb coordinates recorded during active SOS sessions."
+    },
+    "/login_activity/{activityId}": {
+      "schema": { "$ref": "#/entities/LoginActivity" },
+      "description": "Authentication audit trail for user registration, login, and logout."
+    },
+    "/emergency_reports/{reportId}": {
+      "schema": { "$ref": "#/entities/EmergencyReport" },
+      "description": "Incident resolution summaries and exportable reports."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "In-app notifications for users and administrators."
+    }
+  }
+}

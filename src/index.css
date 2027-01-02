@@ -1,0 +1,109 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-rose-brand: #BE185D;
+  --color-rose-brand-dark: #9D174D;
+  --color-rose-brand-deep: #831843;
+  --color-blush-canvas: #FDF8FA;
+  --color-blush-surface: #FAF0F4;
+  --color-blush-tint: #FCE7F3;
+  --color-rose-hairline: #F2DCE5;
+  --color-rose-muted: #6B4C5B;
+  --color-plum-ink: #1E1118;
+  --color-emergency-red: #DC2626;
+  --color-emergency-dark: #B91C1C;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: var(--color-plum-ink);
+    background-color: var(--color-blush-canvas);
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  button, a {
+    cursor: pointer;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid #BE185D;
+    outline-offset: 2px;
+  }
+}
+
+/* Emergency visual alert flash (respects reduced motion) */
+@keyframes sosPulseRing {
+  0% {
+    transform: scale(1);
+    opacity: 0.65;
+  }
+  100% {
+    transform: scale(1.48);
+    opacity: 0;
+  }
+}
+
+@keyframes emergencyBorderFlash {
+  0%, 100% {
+    box-shadow: inset 0 0 0 4px rgba(220, 38, 38, 0.85);
+  }
+  50% {
+    box-shadow: inset 0 0 0 4px rgba(220, 38, 38, 0.15);
+  }
+}
+
+.sos-pulse-ring {
+  animation: sosPulseRing 1.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.emergency-border-flash {
+  animation: emergencyBorderFlash 1s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sos-pulse-ring,
+  .emergency-border-flash {
+    animation: none;
+  }
+}
+
+/* Subtle scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #E5C1D0;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #BE185D;
+}
+
+/* Leaflet map container overrides */
+.leaflet-container {
+  font-family: var(--font-sans);
+  z-index: 1;
+}

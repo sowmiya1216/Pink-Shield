@@ -1,0 +1,390 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Shared Primitives ----------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwnerUid(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isBootstrapAdminEmail() {
+      return isVerified() && request.auth.token.email == 'ravisowmiya92@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdminEmail() || (
+        isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptNumber(data, key) {
+      return !(key in data) || data[key] is number;
+    }
+
+    function isOptBool(data, key) {
+      return !(key in data) || data[key] is bool;
+    }
+
+    // ---------- Entity Validators ----------
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'userCode', 'fullName', 'email', 'phone', 'role',
+          'status', 'isOnline', 'locationConsent', 'safetyStatus',
+          'registeredAt', 'lastLoginAt', 'lastSeenAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'userCode', 'fullName', 'email', 'phone', 'role',
+          'status', 'isOnline', 'locationConsent', 'safetyStatus',
+          'batteryLevel', 'batteryCharging',
+          'registeredAt', 'lastLoginAt', 'lastSeenAt', 'updatedAt'
+        ]) &&
+        data.uid is string && data.uid == userId && data.uid.size() <= 128 &&
+        data.userCode is string && data.userCode.size() >= 5 && data.userCode.size() <= 24 && data.userCode.matches('^PS-[A-Z0-9]+$') &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 180 &&
+        data.phone is string && data.phone.size() <= 24 &&
+        data.role in ['user', 'admin'] &&
+        data.status in ['active', 'blocked'] &&
+        data.isOnline is bool &&
+        data.locationConsent is bool &&
+        data.safetyStatus in ['safe', 'monitoring', 'sos'] &&
+        isOptNumber(data, 'batteryLevel') &&
+        isOptBool(data, 'batteryCharging') &&
+        data.registeredAt is string && data.registeredAt.size() <= 40 &&
+        data.lastLoginAt is string && data.lastLoginAt.size() <= 40 &&
+        data.lastSeenAt is string && data.lastSeenAt.size() <= 40 &&
+        data.updatedAt is string && data.updatedAt.size() <= 40;
+    }
+
+    function isValidAdminRecord(data, adminId) {
+      return data.keys().hasAll(['uid', 'email', 'fullName', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'fullName', 'createdAt']) &&
+        data.uid is string && data.uid == adminId && data.uid.size() <= 128 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 180 &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+        data.createdAt is string && data.createdAt.size() <= 40;
+    }
+
+    function isValidTrustedContact(data) {
+      return data.keys().hasAll(['userId', 'name', 'phone', 'relationship', 'isPrimary', 'notifyOnSos', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'name', 'phone', 'relationship', 'isPrimary', 'notifyOnSos', 'createdAt', 'updatedAt']) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 20 && data.phone.matches('^\\+?[0-9\\-\\s()]{7,20}$') &&
+        data.relationship is string && data.relationship.size() >= 1 && data.relationship.size() <= 60 &&
+        data.isPrimary is bool &&
+        data.notifyOnSos is bool &&
+        data.createdAt is string && data.createdAt.size() <= 40 &&
+        data.updatedAt is string && data.updatedAt.size() <= 40;
+    }
+
+    function isValidSosAlert(data) {
+      return data.keys().hasAll([
+          'userId', 'userCode', 'userName', 'userPhone', 'triggerMethod',
+          'status', 'latitude', 'longitude', 'googleMapsUrl', 'smsStatus',
+          'smsSentCount', 'smsTotalCount', 'alarmActive', 'activatedAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'userCode', 'userName', 'userPhone', 'triggerMethod',
+          'status', 'latitude', 'longitude', 'accuracy', 'googleMapsUrl',
+          'trackingToken', 'smsStatus', 'smsSentCount', 'smsTotalCount',
+          'batteryLevel', 'batteryCharging', 'alarmActive', 'notes',
+          'adminNote', 'acknowledgedBy', 'activatedAt', 'updatedAt', 'resolvedAt'
+        ]) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.userCode is string && data.userCode.size() >= 5 && data.userCode.size() <= 24 &&
+        data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 120 &&
+        data.userPhone is string && data.userPhone.size() <= 24 &&
+        data.triggerMethod in ['button', 'shake', 'voice', 'timer', 'immediate'] &&
+        data.status in ['active', 'acknowledged', 'responding', 'resolved', 'cancelled'] &&
+        data.latitude is number && data.latitude >= -90 && data.latitude <= 90 &&
+        data.longitude is number && data.longitude >= -180 && data.longitude <= 180 &&
+        isOptNumber(data, 'accuracy') &&
+        data.googleMapsUrl is string && data.googleMapsUrl.size() <= 300 &&
+        isOptString(data, 'trackingToken', 64) &&
+        data.smsStatus in ['pending', 'sent', 'partial', 'failed', 'unconfigured'] &&
+        data.smsSentCount is number && data.smsSentCount >= 0 &&
+        data.smsTotalCount is number && data.smsTotalCount >= 0 &&
+        isOptNumber(data, 'batteryLevel') &&
+        isOptBool(data, 'batteryCharging') &&
+        data.alarmActive is bool &&
+        isOptString(data, 'notes', 500) &&
+        isOptString(data, 'adminNote', 500) &&
+        isOptString(data, 'acknowledgedBy', 180) &&
+        data.activatedAt is string && data.activatedAt.size() <= 40 &&
+        data.updatedAt is string && data.updatedAt.size() <= 40 &&
+        isOptString(data, 'resolvedAt', 40);
+    }
+
+    function isValidEmergencyMessage(data) {
+      return data.keys().hasAll([
+          'alertId', 'userId', 'contactName', 'contactPhone',
+          'body', 'status', 'retryCount', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'alertId', 'userId', 'contactId', 'contactName', 'contactPhone',
+          'body', 'status', 'provider', 'providerSid', 'errorMessage',
+          'retryCount', 'createdAt', 'updatedAt'
+        ]) &&
+        data.alertId is string && isValidId(data.alertId) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        isOptString(data, 'contactId', 128) &&
+        data.contactName is string && data.contactName.size() >= 1 && data.contactName.size() <= 100 &&
+        data.contactPhone is string && data.contactPhone.size() >= 7 && data.contactPhone.size() <= 24 &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 600 &&
+        data.status in ['pending', 'sent', 'failed', 'unconfigured'] &&
+        isOptString(data, 'provider', 60) &&
+        isOptString(data, 'providerSid', 120) &&
+        isOptString(data, 'errorMessage', 300) &&
+        data.retryCount is number && data.retryCount >= 0 && data.retryCount <= 20 &&
+        data.createdAt is string && data.createdAt.size() <= 40 &&
+        data.updatedAt is string && data.updatedAt.size() <= 40;
+    }
+
+    function isValidLocationPoint(data) {
+      return data.keys().hasAll(['alertId', 'userId', 'latitude', 'longitude', 'capturedAt']) &&
+        data.keys().hasOnly(['alertId', 'userId', 'latitude', 'longitude', 'accuracy', 'batteryLevel', 'capturedAt']) &&
+        data.alertId is string && isValidId(data.alertId) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.latitude is number && data.latitude >= -90 && data.latitude <= 90 &&
+        data.longitude is number && data.longitude >= -180 && data.longitude <= 180 &&
+        isOptNumber(data, 'accuracy') &&
+        isOptNumber(data, 'batteryLevel') &&
+        data.capturedAt is string && data.capturedAt.size() <= 40;
+    }
+
+    function isValidLoginActivity(data) {
+      return data.keys().hasAll(['userId', 'userEmail', 'eventType', 'timestamp']) &&
+        data.keys().hasOnly(['userId', 'userCode', 'userEmail', 'userName', 'eventType', 'provider', 'userAgent', 'timestamp']) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        isOptString(data, 'userCode', 24) &&
+        data.userEmail is string && data.userEmail.size() <= 180 &&
+        isOptString(data, 'userName', 120) &&
+        data.eventType in ['login', 'logout', 'register', 'password_reset'] &&
+        isOptString(data, 'provider', 40) &&
+        isOptString(data, 'userAgent', 240) &&
+        data.timestamp is string && data.timestamp.size() <= 40;
+    }
+
+    function isValidEmergencyReport(data) {
+      return data.keys().hasAll(['alertId', 'userId', 'userName', 'summary', 'outcome', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['alertId', 'userId', 'userCode', 'userName', 'summary', 'outcome', 'smsStatus', 'googleMapsUrl', 'createdBy', 'createdAt']) &&
+        data.alertId is string && isValidId(data.alertId) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        isOptString(data, 'userCode', 24) &&
+        data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 120 &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 1000 &&
+        data.outcome in ['resolved', 'false_alarm', 'escalated', 'cancelled'] &&
+        isOptString(data, 'smsStatus', 32) &&
+        isOptString(data, 'googleMapsUrl', 300) &&
+        data.createdBy is string && data.createdBy.size() <= 180 &&
+        data.createdAt is string && data.createdAt.size() <= 40;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['targetRole', 'type', 'title', 'message', 'read', 'createdAt']) &&
+        data.keys().hasOnly(['targetUserId', 'targetRole', 'type', 'title', 'message', 'alertId', 'read', 'createdAt']) &&
+        isOptString(data, 'targetUserId', 128) &&
+        data.targetRole in ['user', 'admin'] &&
+        data.type in ['sos', 'status_update', 'safe_arrival', 'system', 'security'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 400 &&
+        isOptString(data, 'alertId', 128) &&
+        data.read is bool &&
+        data.createdAt is string && data.createdAt.size() <= 40;
+    }
+
+    // ---------- Collections ----------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwnerUid(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isOwnerUid(userId) && isVerified() &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().status == 'active' &&
+        (incoming().role == 'user' || (incoming().role == 'admin' && isBootstrapAdminEmail()));
+      allow update: if isValidId(userId) && isVerified() &&
+        isValidUserProfile(incoming(), userId) && (
+          (
+            isAdmin() &&
+            incoming().uid == existing().uid &&
+            incoming().registeredAt == existing().registeredAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'role', 'updatedAt', 'safetyStatus'
+            ])
+          ) || (
+            isOwnerUid(userId) &&
+            incoming().uid == existing().uid &&
+            incoming().role == existing().role &&
+            incoming().status == existing().status &&
+            incoming().registeredAt == existing().registeredAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName', 'phone', 'isOnline', 'locationConsent',
+              'safetyStatus', 'batteryLevel', 'batteryCharging',
+              'lastLoginAt', 'lastSeenAt', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwnerUid(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(adminId) && isVerified() &&
+        isValidAdminRecord(incoming(), adminId) &&
+        (isBootstrapAdminEmail() || isAdmin());
+      allow update, delete: if isValidId(adminId) && isBootstrapAdminEmail();
+    }
+
+    match /trusted_contacts/{contactId} {
+      allow get: if isValidId(contactId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(contactId) && isVerified() &&
+        isValidTrustedContact(incoming()) &&
+        incoming().userId == request.auth.uid;
+      allow update: if isValidId(contactId) && isVerified() &&
+        isValidTrustedContact(incoming()) &&
+        existing().userId == request.auth.uid &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'phone', 'relationship', 'isPrimary', 'notifyOnSos', 'updatedAt'
+        ]);
+      allow delete: if isValidId(contactId) && isVerified() && existing().userId == request.auth.uid;
+    }
+
+    match /sos_alerts/{alertId} {
+      allow get: if isValidId(alertId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(alertId) && isVerified() &&
+        isValidSosAlert(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'active';
+      allow update: if isValidId(alertId) && isVerified() &&
+        isValidSosAlert(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().userCode == existing().userCode &&
+        incoming().activatedAt == existing().activatedAt && (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'adminNote', 'acknowledgedBy', 'alarmActive', 'updatedAt', 'resolvedAt'
+            ])
+          ) || (
+            existing().userId == request.auth.uid &&
+            !(existing().status in ['resolved', 'cancelled']) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'latitude', 'longitude', 'accuracy', 'googleMapsUrl',
+              'smsStatus', 'smsSentCount', 'smsTotalCount',
+              'batteryLevel', 'batteryCharging', 'alarmActive',
+              'notes', 'status', 'updatedAt', 'resolvedAt'
+            ])
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /emergency_messages/{messageId} {
+      allow get: if isValidId(messageId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(messageId) && isVerified() &&
+        isValidEmergencyMessage(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        exists(/databases/$(database)/documents/sos_alerts/$(incoming().alertId)) &&
+        get(/databases/$(database)/documents/sos_alerts/$(incoming().alertId)).data.userId == request.auth.uid;
+      allow update: if isValidId(messageId) && isVerified() &&
+        isValidEmergencyMessage(incoming()) &&
+        existing().userId == request.auth.uid &&
+        incoming().userId == existing().userId &&
+        incoming().alertId == existing().alertId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'provider', 'providerSid', 'errorMessage', 'retryCount', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /location_history/{pointId} {
+      allow get: if isValidId(pointId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(pointId) && isVerified() &&
+        isValidLocationPoint(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        exists(/databases/$(database)/documents/sos_alerts/$(incoming().alertId)) &&
+        get(/databases/$(database)/documents/sos_alerts/$(incoming().alertId)).data.userId == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /login_activity/{activityId} {
+      allow get: if isValidId(activityId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(activityId) && isSignedIn() &&
+        isValidLoginActivity(incoming()) &&
+        incoming().userId == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /emergency_reports/{reportId} {
+      allow get: if isValidId(reportId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(reportId) && isVerified() &&
+        isValidEmergencyReport(incoming()) &&
+        (isAdmin() || incoming().userId == request.auth.uid);
+      allow update, delete: if isValidId(reportId) && isAdmin();
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && (
+        (existing().targetRole == 'admin' && isAdmin()) ||
+        existing().targetUserId == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        (existing().targetRole == 'admin' && isAdmin()) ||
+        existing().targetUserId == request.auth.uid
+      );
+      allow create: if isValidId(notificationId) && isVerified() &&
+        isValidNotification(incoming()) && (
+          isAdmin() ||
+          incoming().targetRole == 'admin' ||
+          incoming().targetUserId == request.auth.uid
+        );
+      allow update: if isValidId(notificationId) && isVerified() &&
+        isValidNotification(incoming()) &&
+        incoming().targetRole == existing().targetRole &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['read']) && (
+          (existing().targetRole == 'admin' && isAdmin()) ||
+          existing().targetUserId == request.auth.uid
+        );
+      allow delete: if isValidId(notificationId) && isAdmin();
+    }
+  }
+}
